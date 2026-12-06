@@ -10,7 +10,7 @@ public extension Store {
     final class Operation {
         private let store: Store
         private var operationsHaveRun = false
-        private var operations = [ExecutableAction]()
+        private var operations = [Action]()
 
         internal init(store: Store) {
             self.store = store
@@ -26,23 +26,8 @@ public extension Store {
         /// - Parameters:
         ///   - item: The item you are inserting into the ``Store``.
         public func insert(_ item: Item) async throws -> Operation {
-            if case .removeItems(let removedItems) = self.operations.last?.action {
-                self.operations.removeLast()
-
-                self.operations.append(ExecutableAction(action: .insert, executable: {
-                    try await $0.performInsert(item, firstRemovingExistingItems: .items(removedItems))
-                }))
-            } else if case .removeAll = self.operations.last?.action {
-                self.operations.removeLast()
-
-                self.operations.append(ExecutableAction(action: .insert, executable: {
-                    try await $0.performInsert(item, firstRemovingExistingItems: .all)
-                }))
-            } else {
-                self.operations.append(ExecutableAction(action: .insert, executable: {
-                    try await $0.performInsert(item)
-                }))
-            }
+            let removal = self.takePrecedingRemoval()
+            self.operations.append(.insert(.single(item), removal))
 
             return self
         }
@@ -55,23 +40,8 @@ public extension Store {
         /// - Parameters:
         ///   - items: The items to insert into the store.
         public func insert(_ items: [Item]) async throws -> Operation {
-            if case .removeItems(let removedItems) = self.operations.last?.action {
-                self.operations.removeLast()
-
-                self.operations.append(ExecutableAction(action: .insert, executable: {
-                    try await $0.performInsert(items, firstRemovingExistingItems: .items(removedItems))
-                }))
-            } else if case .removeAll = self.operations.last?.action {
-                self.operations.removeLast()
-
-                self.operations.append(ExecutableAction(action: .insert, executable: {
-                    try await $0.performInsert(items, firstRemovingExistingItems: .all)
-                }))
-            } else {
-                self.operations.append(ExecutableAction(action: .insert, executable: {
-                    try await $0.performInsert(items)
-                }))
-            }
+            let removal = self.takePrecedingRemoval()
+            self.operations.append(.insert(.batch(items), removal))
 
             return self
         }
@@ -79,9 +49,7 @@ public extension Store {
         /// Removes an item from the ``Store``.
         /// - Parameter item: The item you are removing from the ``Store``.
         public func remove(_ item: Item) async throws -> Operation {
-            self.operations.append(ExecutableAction(action: .removeItem(item), executable: {
-                try await $0.performRemove(item)
-            }))
+            self.operations.append(.removeItem(item))
 
             return self
         }
@@ -92,9 +60,7 @@ public extension Store {
         /// multiple times to avoid making multiple separate dispatches to the `@MainActor`.
         /// - Parameter items: The items you are removing from the `Store`.
         public func remove(_ items: [Item]) async throws -> Operation {
-            self.operations.append(ExecutableAction(action: .removeItems(items), executable: {
-                try await $0.performRemove(items)
-            }))
+            self.operations.append(.removeItems(items))
 
             return self
         }
@@ -106,9 +72,7 @@ public extension Store {
         /// This method handles removing all of the data in one operation rather than iterating over every item
         /// in the ``Store``, avoiding multiple dispatches to the `@MainActor`, with far better performance.
         public func removeAll() async throws -> Operation {
-            self.operations.append(ExecutableAction(action: .removeAll, executable: {
-                try await $0.performRemoveAll()
-            }))
+            self.operations.append(.removeAll)
 
             return self
         }
@@ -123,22 +87,39 @@ public extension Store {
             self.operationsHaveRun = true
 
             for operation in self.operations {
-                try await operation.executable(self.store)
+                switch operation {
+                case let .insert(insertion, removal):
+                    try await self.store.performInsert(insertion, firstRemovingExistingItems: removal)
+                case let .removeItem(item):
+                    try await self.store.performRemove(item)
+                case let .removeItems(items):
+                    try await self.store.performRemove(items)
+                case .removeAll:
+                    try await self.store.performRemoveAll()
+                }
             }
         }
     }
 }
 
 private extension Store.Operation {
-    struct ExecutableAction {
-        let action: Action
-        let executable: (Store) async throws -> Void
+    enum Action {
+        case insert(Store.Insertion, Store.ItemRemovalStrategy<Item>?)
+        case removeItem(Item)
+        case removeItems([Item])
+        case removeAll
     }
 
-    enum Action {
-        case insert
-        case removeItem(_ item: Item)
-        case removeItems(_ items: [Item])
-        case removeAll
+    func takePrecedingRemoval() -> Store.ItemRemovalStrategy<Item>? {
+        switch self.operations.last {
+        case let .removeItems(items):
+            self.operations.removeLast()
+            return .items(items)
+        case .removeAll:
+            self.operations.removeLast()
+            return .all
+        default:
+            return nil
+        }
     }
 }
