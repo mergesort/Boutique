@@ -174,7 +174,7 @@ public final class Store<Item: StorableItem> {
     /// - Parameters:
     ///   - item: The item you are inserting into the ``Store``.
     public func insert(_ item: Item) async throws {
-        try await self.performInsert(item)
+        try await self.performInsert(.single(item))
     }
 
     /// Inserts an array of items into the ``Store``.
@@ -199,7 +199,7 @@ public final class Store<Item: StorableItem> {
     /// - Parameters:
     ///   - items: The items to insert into the store.
     public func insert(_ items: [Item]) async throws {
-        try await self.performInsert(items)
+        try await self.performInsert(.batch(items))
     }
 
     /// Removes an item from the ``Store``.
@@ -394,41 +394,12 @@ public extension Store {
 
 // Internal versions of the `insert`, `remove`, and `removeAll` function code paths so we can avoid duplicating code.
 internal extension Store {
-    func performInsert(_ item: Item, firstRemovingExistingItems existingItemsStrategy: ItemRemovalStrategy<Item>? = nil) async throws {
-        await self.beginMutation()
-
-        defer {
-            self.endMutation()
-        }
-
-        try Task.checkCancellation()
-        try await self.requireLoadedKeys(unlessRemovingAll: existingItemsStrategy)
-
-        // Validate the replacement before a chained operation deletes existing data.
-        let data = try await self.coders.encode(item)
-        try Task.checkCancellation()
-        var currentItems = self.items
-
-        if let strategy = existingItemsStrategy {
-            try await self.removeItemsFromStorageEngine(withStrategy: strategy)
-            self.removeItemsFromMemory(&currentItems, withStrategy: strategy)
-        }
-
-        // Take the current items array and turn it into an OrderedDictionary.
-        let identifier = item[keyPath: self.cacheIdentifier]
-        let currentItemsKeys = currentItems.map({ $0[keyPath: self.cacheIdentifier] })
-        var currentValuesDictionary = OrderedDictionary<String, Item>(uniqueKeys: currentItemsKeys, values: currentItems)
-        currentValuesDictionary[identifier] = item
-
-        // We persist only the newly added items, rather than rewriting all of the items
-        try await self.persistItem(item, data: data)
-
-        self.items = Array(currentValuesDictionary.values)
-
-        self.valueSubject.send(.insert([item]))
+    enum Insertion {
+        case single(Item)
+        case batch([Item])
     }
 
-    func performInsert(_ items: [Item], firstRemovingExistingItems existingItemsStrategy: ItemRemovalStrategy<Item>? = nil) async throws {
+    func performInsert(_ insertion: Insertion, firstRemovingExistingItems strategy: ItemRemovalStrategy<Item>? = nil) async throws {
         await self.beginMutation()
 
         defer {
@@ -436,43 +407,45 @@ internal extension Store {
         }
 
         try Task.checkCancellation()
-        try await self.requireLoadedKeys(unlessRemovingAll: existingItemsStrategy)
+        try await self.requireLoadedKeys(unlessRemovingAll: strategy)
 
-        var insertedItemsDictionary = OrderedDictionary<String, Item>()
+        // Encode the replacement before deleting existing data.
+        let insertedItems: [Item]
+        let persist: @MainActor () async throws -> Void
 
-        // Deduplicate items passed into `insert(items:)` by taking advantage
-        // of the fact that an OrderedDictionary can't have duplicate keys.
-        for item in items {
-            let identifier = item[keyPath: self.cacheIdentifier]
-            insertedItemsDictionary[identifier] = item
+        switch insertion {
+        case .single(let item):
+            let data = try await self.coders.encode(item)
+            insertedItems = [item]
+            persist = { try await self.persistItem(item, data: data) }
+
+        case .batch(let items):
+            let uniqueItems = OrderedDictionary(
+                items.lazy.map({ ($0[keyPath: self.cacheIdentifier], $0) }),
+                uniquingKeysWith: { _, new in new })
+            let batch = Array(uniqueItems.values)
+            let data = try await self.coders.encode(batch)
+            insertedItems = batch
+            persist = { try await self.persistItems(batch, data: data) }
         }
 
-        let insertedItems = Array(insertedItemsDictionary.values)
-        let data = try await self.coders.encode(insertedItems)
         try Task.checkCancellation()
         var currentItems = self.items
 
-        if let strategy = existingItemsStrategy {
-            // Remove items from disk and memory based on the cache invalidation strategy
+        if let strategy {
             try await self.removeItemsFromStorageEngine(withStrategy: strategy)
             self.removeItemsFromMemory(&currentItems, withStrategy: strategy)
         }
 
-        // Take the current items array and turn it into an OrderedDictionary.
-        let currentItemsKeys = currentItems.map({ $0[keyPath: self.cacheIdentifier] })
-        var currentValuesDictionary = OrderedDictionary<String, Item>(uniqueKeys: currentItemsKeys, values: currentItems)
-
-        // Add the new items into the dictionary representation of our items.
-        for item in insertedItemsDictionary {
-            let identifier = item.value[keyPath: self.cacheIdentifier]
-            currentValuesDictionary[identifier] = item.value
+        let keys = currentItems.map({ $0[keyPath: self.cacheIdentifier] })
+        var updatedItems = OrderedDictionary(uniqueKeys: keys, values: currentItems)
+        for item in insertedItems {
+            updatedItems[item[keyPath: self.cacheIdentifier]] = item
         }
 
-        // We persist only the newly added items, rather than rewriting all of the items
-        try await self.persistItems(insertedItems, data: data)
+        try await persist()
 
-        self.items = Array(currentValuesDictionary.values)
-
+        self.items = Array(updatedItems.values)
         self.valueSubject.send(.insert(insertedItems))
     }
 
