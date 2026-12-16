@@ -45,7 +45,7 @@ struct NotesListView: View {
 
 ## Waiting for Store to Load with onStoreDidLoad
 
-When a `Store` is initialized synchronously, items load in a background task. Use `onStoreDidLoad` to show loading states or trigger actions once items are ready.
+When a `Store` is initialized synchronously, items load in a background task. Use `onStoreDidLoad` to show loading states or trigger actions once items are ready. Only a successful load calls `onLoad` or sets the binding to `true`. Handle `onError` so the view can replace the progress indicator with an error message.
 
 ### Callback-based
 
@@ -53,19 +53,22 @@ When a `Store` is initialized synchronously, items load in a background task. Us
 struct NotesView: View {
     @State var notesController: NotesController
     @State private var isLoaded = false
+    @State private var loadFailed = false
 
     var body: some View {
         Group {
             if self.isLoaded {
                 NotesList(notes: self.notesController.notes)
+            } else if self.loadFailed {
+                Text("Couldn’t load your notes.")
             } else {
                 ProgressView()
             }
         }
         .onStoreDidLoad(self.notesController.$notes, onLoad: {
             self.isLoaded = true
-        }, onError: { error in
-            print("Failed to load notes:", error)
+        }, onError: { _ in
+            self.loadFailed = true
         })
     }
 }
@@ -77,16 +80,21 @@ struct NotesView: View {
 struct NotesView: View {
     @State var notesController: NotesController
     @State private var hasLoaded = false
+    @State private var loadFailed = false
 
     var body: some View {
         Group {
             if self.hasLoaded {
                 NotesList(notes: self.notesController.notes)
+            } else if self.loadFailed {
+                Text("Couldn’t load your notes.")
             } else {
                 ProgressView()
             }
         }
-        .onStoreDidLoad(self.notesController.$notes, update: self.$hasLoaded)
+        .onStoreDidLoad(self.notesController.$notes, update: self.$hasLoaded, onError: { _ in
+            self.loadFailed = true
+        })
     }
 }
 ```

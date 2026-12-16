@@ -10,45 +10,46 @@ import Observation
 ///
 /// The ``Store`` exposes an array of items, which you can reference simply by calling `store.items`.
 ///
-/// Because ``Store`` implements the `@Observable` protocol, you can also observe and respond to changes reactively, for example in an `.onChange` handler.
+/// Because ``Store`` implements the `@Observable` protocol, you can also observe and respond to changes reactively,
+/// for example in an `.onChange` handler.
 ///
-/// The ``Store`` also exposes an `AsyncStream` through the `values` property, which allows you to observe changes to the items in your ``Store`` with a `for await` loop.
+/// The ``Store`` also exposes an `AsyncStream` through the `values` property, which allows you to observe changes
+/// to the items in your ``Store`` with a `for await` loop.
 ///
-/// Under the hood the ``Store`` is doing the work of saving all changes to a persistence layer
-/// when you insert or remove items, which allows you to build an offline-first app
-/// for free, all inclusive, *no extra code required*.
+/// Under the hood the ``Store`` is doing the work of saving all changes to a persistence layer when you insert
+/// or remove items, which allows you to build an offline-first app for free, all inclusive, *no extra code required*.
 ///
 /// **How The Store Works**
 ///
-/// A ``Store`` is a higher level abstraction than Bodega's `ObjectStorage`, containing and leveraging
-/// an in-memory store, the `items` array, and a `StorageEngine` for it's persistence layer.
+/// A ``Store`` is a higher level abstraction than Bodega's `ObjectStorage`, containing and leveraging an in-memory
+/// store, the `items` array, and a `StorageEngine` for it's persistence layer.
 ///
-/// The `StorageEngine` you initialize a ``Store`` with (such as `DiskStorageEngine` or `SQLiteStorageEngine`)
-/// will be where items are stored permanently. If you do not provide a `StorageEngine` parameter
-/// then the ``Store`` will default to using an Bodega's SQLiteStorageEngine with a database
-/// located in the app's `defaultStorageDirectory`, in a "Data" subdirectory.
+/// The `StorageEngine` you initialize a ``Store`` with (such as `DiskStorageEngine` or `SQLiteStorageEngine`) will
+/// be where items are stored permanently. If you do not provide a `StorageEngine` parameter then the ``Store`` will
+/// default to using an Bodega's SQLiteStorageEngine with a database located in the app's `defaultStorageDirectory`,
+/// in a "Data" subdirectory.
 ///
-/// As a user you will always be interacting with the ``Store``s memory layer,
-/// represented by the ``Store``'s array of ``items``. This means after initializing a ``Store``
-/// with a `StorageEngine` you never have to think about how the data is being saved.
+/// As a user you will always be interacting with the ``Store``s memory layer, represented by the ``Store``'s
+/// array of ``items``. This means after initializing a ``Store`` with a `StorageEngine` you never have
+/// to think about how the data is being saved.
 ///
 /// The `SQLiteStorageEngine` is a safe, fast, and easy database to based on SQLite, a great default!
 ///
-/// **If you prefer to use your own persistence layer or want to save your items
-/// to another location, you can use the `storage` parameter like so**
+/// **If you prefer to use your own persistence layer or want to save your items to another location,
+/// you can use the `storage` parameter like so**
 /// ```
 /// SQLiteStorageEngine(directory: .documents(appendingPath: "Assets"))
 /// ```
 ///
 /// **How Cache Identifiers Work**
 ///
-/// The `cacheIdentifier` generates a unique `String` representing a key for storing
-/// your item in the underlying persistence layer (the `StorageEngine`).
+/// The `cacheIdentifier` generates a unique `String` representing a key for storing your item in the underlying
+/// persistence layer (the `StorageEngine`).
 ///
-/// The `cacheIdentifier` is `KeyPath` rather than a `String`, a good strategy for generating
-/// a stable and unique `cacheIdentifier` is to conform to `Identifiable` and point to `\.id`.
-/// That is *not* required though, and you are free to use any `String` property on your `Item`
-/// or even a type which can be converted into a `String` such as `\.url.path`.
+/// The `cacheIdentifier` is `KeyPath` rather than a `String`, a good strategy for generating a stable
+/// and unique `cacheIdentifier` is to conform to `Identifiable` and point to `\.id`.
+/// That is *not* required though, and you are free to use any `String` property on your `Item` or even a type
+/// which can be converted into a `String` such as `\.url.path`.
 ///
 /// Mutations are serialized per Store, to keep persistence and published items in sync.
 @MainActor
@@ -71,20 +72,17 @@ public final class Store<Item: StorableItem> {
 
     /// The items held onto by the ``Store``.
     ///
-    /// The user can read the state of ``items`` at any time
-    /// or subscribe to it however they wish, but you desire making modifications to ``items``
-    /// you must use ``insert(_:)-7z2oe``, ``remove(_:)-3nzlq``, or ``removeAll()-9zfmy``.
+    /// The user can read the state of ``items`` at any time or subscribe to it however they wish, but you desire making
+    /// modifications to ``items`` you must use ``insert(_:)-7z2oe``, ``remove(_:)-3nzlq``, or ``removeAll()-9zfmy``.
     public private(set) var items: [Item] = []
 
-    /// Initializes a new ``Store`` for persisting items to a memory cache
-    /// and a storage engine, to act as a source of truth.
+    /// Initializes a new ``Store`` for persisting items to a memory cache and a storage engine,
+    /// to act as a source of truth.
     ///
-    /// The ``items`` will be loaded asynchronously in a background task.
-    /// If you are not using this with @``Stored`` and need to show
-    /// the contents of the Store right away, you have two options.
+    /// The ``items`` will be loaded asynchronously in a background task. If you are not using this with @``Stored``
+    /// and need to show the contents of the Store right away, you have two options.
     ///
-    /// - Move the ``Store`` initialization to an `async` context
-    ///  so `init` returns only once items have been loaded.
+    /// - Move the ``Store`` initialization to an `async` context so `init` returns only once items have been loaded.
     ///
     /// ```
     /// let store: Store<Item>
@@ -96,13 +94,12 @@ public final class Store<Item: StorableItem> {
     /// }
     /// ```
     ///
-    /// - Alternatively you can use the synchronous initializer
-    /// and then await for items to load before accessing them.
+    /// - Alternatively you can use the synchronous initializer and then await for items to load before accessing them.
     ///
     /// ```
     /// let store: Store<Item> = Store(...)
     ///
-    /// func getItems() async -> [Item] {
+    /// func getItems() async throws -> [Item] {
     ///     try await store.itemsHaveLoaded()
     ///     return await store.items
     /// }
@@ -110,8 +107,8 @@ public final class Store<Item: StorableItem> {
     ///
     /// - Parameters:
     ///   - storage: A `StorageEngine` to initialize a ``Store`` instance with.
-    ///   - cacheIdentifier: A `KeyPath` from the `Item` pointing to a `String`, which the ``Store``
-    ///   will use to create a unique identifier for the item when it's saved.
+    ///   - cacheIdentifier: A `KeyPath` from the `Item` pointing to a `String`, which the ``Store`` will use
+    ///   to create a unique identifier for the item when it's saved.
     public init(storage: StorageEngine, cacheIdentifier: KeyPath<Item, String>) {
         self.storageEngine = storage
         self.cacheIdentifier = cacheIdentifier
@@ -121,13 +118,13 @@ public final class Store<Item: StorableItem> {
         _ = self.loadStoreTask
     }
 
-    /// Initializes a new ``Store`` for persisting items to a memory cache
-    /// and a storage engine, to act as a source of truth, and await for the ``items`` to load.
+    /// Initializes a new ``Store`` for persisting items to a memory cache and a storage engine,
+    /// to act as a source of truth, and await for the ``items`` to load.
     ///
     /// - Parameters:
     ///   - storage: A `StorageEngine` to initialize a ``Store`` instance with.
-    ///   - cacheIdentifier: A `KeyPath` from the `Item` pointing to a `String`, which the ``Store``
-    ///   will use to create a unique identifier for the item when it's saved.
+    ///   - cacheIdentifier: A `KeyPath` from the `Item` pointing to a `String`, which the ``Store`` will use
+    ///   to create a unique identifier for the item when it's saved.
     public init(storage: StorageEngine, cacheIdentifier: KeyPath<Item, String>) async throws {
         self.storageEngine = storage
         self.cacheIdentifier = cacheIdentifier
@@ -139,21 +136,22 @@ public final class Store<Item: StorableItem> {
     /// Awaits for ``items`` to be loaded.
     ///
     /// When initializing a ``Store`` in a non-async context, the items are loaded in a background task.
-    /// This functions provides a way to `await` its completion before accessing the ``items``.
+    /// This function provides a way to `await` its completion before accessing the ``items``.
     ///
-    /// This will always report the initial load's result. After a failed load,
-    /// an explicit successful ``removeAll()-9zfmy`` allows new mutations,
-    /// but this method continues to throw the original loading error.
+    /// This method throws if the `StorageEngine` can't be read or the ``Store`` value can't be decoded.
+    ///
+    /// This will always report the initial load's result. After a failed load, an explicit successful
+    /// ``removeAll()-9zfmy`` allows new mutations, but this method continues to throw the original loading error.
     public func itemsHaveLoaded() async throws {
         try await loadStoreTask.value
     }
 
     /// Inserts an item into the store.
     ///
-    /// When an item is inserted with the same `cacheIdentifier` as an item that already exists in the ``Store``
-    /// the item being inserted will replace the item in the ``Store``. You can think of the ``Store`` as a bag
-    /// of items, removing complexity when it comes to managing items, indices, and more,
-    /// but it also means you need to choose well thought out and uniquely identifying `cacheIdentifier`s.
+    /// When an item is inserted with the same `cacheIdentifier` as an item that already exists
+    /// in the ``Store`` the item being inserted will replace the item in the ``Store``.
+    /// You can think of the ``Store`` as a bag of items, removing complexity when it comes to managing items, indices,
+    /// and more, but it also means you need to choose well thought out and uniquely identifying `cacheIdentifier`s.
     ///
     /// - Parameters:
     ///   - item: The item you are inserting into the ``Store``.
@@ -166,10 +164,10 @@ public final class Store<Item: StorableItem> {
 
     /// Inserts an item into the ``Store``.
     ///
-    /// When an item is inserted with the same `cacheIdentifier` as an item that already exists in the ``Store``
-    /// the item being inserted will replace the item in the ``Store``. You can think of the ``Store`` as a bag
-    /// of items, removing complexity when it comes to managing items, indices, and more,
-    /// but it also means you need to choose well thought out and uniquely identifying `cacheIdentifier`s.
+    /// When an item is inserted with the same `cacheIdentifier` as an item that already exists
+    /// in the ``Store`` the item being inserted will replace the item in the ``Store``.
+    /// You can think of the ``Store`` as a bag of items, removing complexity when it comes to managing items, indices,
+    /// and more, but it also means you need to choose well thought out and uniquely identifying `cacheIdentifier`s.
     ///
     /// - Parameters:
     ///   - item: The item you are inserting into the ``Store``.
@@ -179,8 +177,8 @@ public final class Store<Item: StorableItem> {
 
     /// Inserts an array of items into the ``Store``.
     ///
-    /// Prefer inserting multiple items using this method instead of calling ``insert(_:)-7z2oe``
-    /// multiple times to avoid making multiple separate dispatches to the `@MainActor`.
+    /// Prefer inserting multiple items using this method instead of calling ``insert(_:)-7z2oe`` multiple times
+    /// to avoid making multiple separate dispatches to the `@MainActor`.
     ///
     /// - Parameters:
     ///   - items: The items to insert into the store.
@@ -193,8 +191,8 @@ public final class Store<Item: StorableItem> {
 
     /// Inserts an array of items into the ``Store``.
     ///
-    /// Prefer inserting multiple items using this method instead of calling ``insert(_:)-3j9hw``
-    /// multiple times to avoid making multiple separate dispatches to the `@MainActor`.
+    /// Prefer inserting multiple items using this method instead of calling ``insert(_:)-3j9hw`` multiple times
+    /// to avoid making multiple separate dispatches to the `@MainActor`.
     ///
     /// - Parameters:
     ///   - items: The items to insert into the store.
@@ -220,8 +218,8 @@ public final class Store<Item: StorableItem> {
 
     /// Removes a list of items from the ``Store``.
     ///
-    /// Prefer removing multiple items using this method instead of calling ``remove(_:)-51ya6``
-    /// multiple times to avoid making multiple separate dispatches to the `@MainActor`.
+    /// Prefer removing multiple items using this method instead of calling ``remove(_:)-51ya6`` multiple times
+    /// to avoid making multiple separate dispatches to the `@MainActor`.
     /// - Parameter items: The items you are removing from the ``Store``.
     /// - Returns: An ``Operation`` that can be used to remove items as part of a chain.
     @_disfavoredOverload
@@ -232,8 +230,8 @@ public final class Store<Item: StorableItem> {
 
     /// Removes a list of items from the ``Store``.
     ///
-    /// Prefer removing multiple items using this method instead of calling ``remove(_:)-5dwyv``
-    /// multiple times to avoid making multiple separate dispatches to the `@MainActor`.
+    /// Prefer removing multiple items using this method instead of calling ``remove(_:)-5dwyv`` multiple times
+    /// to avoid making multiple separate dispatches to the `@MainActor`.
     /// - Parameter items: The items you are removing from the ``Store``.
     public func remove(_ items: [Item]) async throws {
         try await self.performRemove(items)
@@ -241,10 +239,10 @@ public final class Store<Item: StorableItem> {
 
     /// Removes all items from the store's memory cache and storage engine.
     ///
-    /// A separate method you should use when removing all data rather than calling
-    /// ``remove(_:)-1w3lx`` or ``remove(_:)-51ya6`` multiple times.
-    /// This method handles removing all of the data in one operation rather than iterating over every item
-    /// in the ``Store``, avoiding multiple dispatches to the `@MainActor`, with far better performance.
+    /// A separate method you should use when removing all data rather than calling ``remove(_:)-1w3lx``
+    /// or ``remove(_:)-51ya6`` multiple times. This method handles removing all of the data in one operation
+    /// rather than iterating over every item in the ``Store``, avoiding multiple dispatches to the `@MainActor`,
+    /// with far better performance.
     /// - Returns: An ``Operation`` that can be used to remove items as part of a chain.
     @_disfavoredOverload
     public func removeAll() async throws -> Operation {
@@ -254,21 +252,23 @@ public final class Store<Item: StorableItem> {
 
     /// Removes all items from the store's memory cache and storage engine.
     ///
-    /// A separate method you should use when removing all data rather than calling
-    /// ``remove(_:)-5dwyv`` or ``remove(_:)-3nzlq`` multiple times.
-    /// This method handles removing all of the data in one operation rather than iterating over every item
-    /// in the ``Store``, avoiding multiple dispatches to the `@MainActor`, with far better performance.
+    /// A separate method you should use when removing all data rather than calling ``remove(_:)-5dwyv``
+    /// or ``remove(_:)-3nzlq`` multiple times. This method handles removing all of the data in one operation
+    /// rather than iterating over every item in the ``Store``, avoiding multiple dispatches to the `@MainActor`,
+    /// with far better performance.
     public func removeAll() async throws {
         try await self.performRemoveAll()
     }
 
     /// An `AsyncStream` that emits all changes for the `items` in a ``Store``, .
     ///
-    /// This stream will emit an `initial` value when subscribed to, and will further emit
-    /// any changes to the value with their associated operation when ``insert(_:)-3j9hw`` or ``remove(_:)-51ya6``, or ``removeAll()-1xc24`` are called.
+    /// This stream will emit an `initial` value when subscribed to, and will further emit any changes
+    /// to the value with their associated operation when ``insert(_:)-3j9hw`` or ``remove(_:)-51ya6``,
+    /// or ``removeAll()-1xc24`` are called.
     ///
-    /// The `StoreEvent` contains both the operation type (.initialized, .loaded, .insert, or .remove) and the items affected by the operation.
-    /// This allows for more granular observation of changes to the Store compared to simply observing the items array.
+    /// The `StoreEvent` contains both the operation type (.initialized, .loaded, .insert,
+    /// or .remove) and the items affected by the operation. This allows for more granular observation of changes
+    /// to the Store compared to simply observing the items array.
     ///
     /// ```swift
     /// func monitorStoreEvents() async {
@@ -297,7 +297,7 @@ public final class Store<Item: StorableItem> {
         guard self.storageKeys == nil else { return }
 
         do {
-            let records = await self.storageEngine.readAllDataAndKeys()
+            let records = try await self.storageEngine.readAllDataAndKeys()
             let items = try await self.coders.decode(records.map(\.data))
             var storageKeys = Dictionary<String, CacheKey>(minimumCapacity: records.count)
 
@@ -332,8 +332,8 @@ public final class Store<Item: StorableItem> {
 public extension Store {
     /// A failure to load records that have a unique logical identity.
     enum LoadingError: Error {
-        /// When multiple persisted records use equal identifiers.
-        /// The records will be preserved until explicitly cleared.
+        /// When multiple persisted records use equal identifiers. The records will be preserved
+        /// until explicitly cleared.
         case duplicateIdentifier(String)
     }
 }
@@ -342,15 +342,16 @@ public extension Store {
 public extension Store {
     /// A ``Store`` to be used for SwiftUI Previews and only SwiftUI Previews!
     ///
-    /// This version of a ``Store`` allows you to pass in the ``items`` you would like to render
-    /// in a SwiftUI Preview. It will create a a ``Store`` that **only** holds items in memory
-    /// so it should not be used in production, nor will it compile for Release builds.
+    /// This version of a ``Store`` allows you to pass in the ``items`` you would like to render in a SwiftUI Preview.
+    /// It will create a a ``Store`` that **only** holds items in memory so it should not be used in production,
+    /// nor will it compile for Release builds.
     ///
     /// - Parameters:
     ///   - items: The items that the ``Store`` will be initialized with.
-    ///   - cacheIdentifier: A `KeyPath` from the `Item` pointing to a `String`, which the ``Store``
-    ///   will use to create a unique identifier for the item when it's saved.
-    /// - Returns: A ``Store`` that populates items in memory so you can pass a ``Store`` to @``Stored`` in SwiftUI Previews.
+    ///   - cacheIdentifier: A `KeyPath` from the `Item` pointing to a `String`, which the ``Store`` will use
+    ///   to create a unique identifier for the item when it's saved.
+    /// - Returns: A ``Store`` that populates items in memory so you can pass a ``Store``
+    /// to @``Stored`` in SwiftUI Previews.
     @MainActor
     static func previewStore(items: [Item], cacheIdentifier: KeyPath<Item, String>) -> Store<Item> {
         Store(previewItems: items, cacheIdentifier: cacheIdentifier)
@@ -358,9 +359,9 @@ public extension Store {
 
     /// A ``Store`` to be used for SwiftUI Previews and only SwiftUI Previews!
     ///
-    /// This version of a ``Store`` allows you to pass in the ``items`` you would like to render
-    /// in a SwiftUI Preview. It will create a a ``Store`` that **only** holds items in memory
-    /// so it should not be used in production, nor will it compile for Release builds.
+    /// This version of a ``Store`` allows you to pass in the ``items`` you would like to render in a SwiftUI Preview.
+    /// It will create a a ``Store`` that **only** holds items in memory so it should not be used in production,
+    /// nor will it compile for Release builds.
     ///
     /// This function eschews providing a `cacheIdentifier` when our `Item` conforms to `Identifiable`
     /// with an `id` that is a `String`. While it's not required for your `Item` to conform to `Identifiable`,
@@ -368,16 +369,17 @@ public extension Store {
     ///
     /// - Parameters:
     ///   - items: The items that the ``Store`` will be initialized with.
-    /// - Returns: A ``Store`` that populates items in memory so you can pass a ``Store`` to @``Stored`` in SwiftUI Previews.
+    /// - Returns: A ``Store`` that populates items in memory so you can pass a ``Store``
+    /// to @``Stored`` in SwiftUI Previews.
     static func previewStore(items: [Item]) -> Store<Item> where Item: Identifiable, Item.ID == String {
         previewStore(items: items, cacheIdentifier: \.id)
     }
 
     /// A ``Store`` to be used for SwiftUI Previews and only SwiftUI Previews!
     ///
-    /// This version of a ``Store`` allows you to pass in the ``items`` you would like to render
-    /// in a SwiftUI Preview. It will create a a ``Store`` that **only** holds items in memory
-    /// so it should not be used in production, nor will it compile for Release builds.
+    /// This version of a ``Store`` allows you to pass in the ``items`` you would like to render in a SwiftUI Preview.
+    /// It will create a a ``Store`` that **only** holds items in memory so it should not be used in production,
+    /// nor will it compile for Release builds.
     ///
     /// This function eschews providing a `cacheIdentifier` when our `Item` conforms to `Identifiable`
     /// with an `id` that is a `UUID`. While it's not required for your `Item` to conform to `Identifiable`,
@@ -385,7 +387,8 @@ public extension Store {
     ///
     /// - Parameters:
     ///   - items: The items that the ``Store`` will be initialized with.
-    /// - Returns: A ``Store`` that populates items in memory so you can pass a ``Store`` to @``Stored`` in SwiftUI Previews.
+    /// - Returns: A ``Store`` that populates items in memory so you can pass a ``Store``
+    /// to @``Stored`` in SwiftUI Previews.
     static func previewStore(items: [Item]) -> Store<Item> where Item: Identifiable, Item.ID == UUID {
         previewStore(items: items, cacheIdentifier: \.id.uuidString)
     }

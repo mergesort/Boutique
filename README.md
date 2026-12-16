@@ -333,7 +333,7 @@ This project provides multiple ways to deliver feedback to maintainers.
 
 - iOS 17.0+
 - macOS 14.0+
-- Xcode 15+
+- Swift 6.2+ (Xcode 26+)
 
 ### Installation
 
@@ -345,7 +345,7 @@ Once you have your Swift package set up, adding Boutique as a dependency is as e
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/mergesort/Boutique", from: Version(3, 0, 0)),
+    .package(url: "https://github.com/mergesort/Boutique", from: Version(4, 0, 0)),
 ]
 ```
 

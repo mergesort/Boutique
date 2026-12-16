@@ -727,7 +727,7 @@ LANGUAGE: swift
 CODE:
 let store: Store<Item> = Store(...)
 
-func getItems() async -> [Item] {
+func getItems() async throws -> [Item] {
     try await store.itemsHaveLoaded()
     return await store.items
 }
@@ -742,8 +742,8 @@ LANGUAGE: swift
 CODE:
 let store: Store<Item> = Store(...)
 
-func getItems() async -> [Item] {
-    try await store.itemsHaveLoaded() 
+func getItems() async throws -> [Item] {
+    try await store.itemsHaveLoaded()
     return await store.items
 }
 

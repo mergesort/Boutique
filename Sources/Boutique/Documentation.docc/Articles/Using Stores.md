@@ -87,7 +87,7 @@ try await store
 
 ## Sync or Async?
 
-To work with @``Stored`` or alternative property wrappers the ``Store`` must be initialized synchronously. This means that the `items` of your ``Store`` will be loaded in the background, and may not be available immediately. However this can be an issue if you are using the ``Store`` directly and need to show the contents of the ``Store`` immediately, such as on your app's launch'. The ``Store`` provides you with two options to handle a scenario like this.
+To work with @``Stored`` or alternative property wrappers the ``Store`` must be initialized synchronously. This means that the `items` of your ``Store`` will be loaded in the background, and may not be available immediately. However this can be an issue if you are using the ``Store`` directly and need to show the contents of the ``Store`` immediately, such as on your app's launch. The ``Store`` provides you with two options to handle a scenario like this.
 
 By using the `async` overload of the ``Store`` initializer your ``Store`` will be returned once all of the `items` are loaded.
 
@@ -106,11 +106,13 @@ Alternatively you can use the synchronous initializer, and then await for items 
 ```swift
 let store: Store<Item> = Store(...)
 
-func getItems() async -> [Item] {
-    try await store.itemsHaveLoaded() 
+func getItems() async throws -> [Item] {
+    try await store.itemsHaveLoaded()
     return await store.items
 }
 ```
+
+If your `StorageEngine` can't read the data or your ``Store`` can't decode it, both the async initializer and `itemsHaveLoaded()` throw.
 
 The synchronous initializer is a sensible default, but if your app's needs dictate displaying data only once you've loaded all of the necessary items the asynchronous initializers are there to help.
 
@@ -183,6 +185,8 @@ The Store's `events` property is an `AsyncStream<StoreEvent>`, which tells you t
 2. You wll be told which items changed. This is different than using `.onChange`, which outputs the new state of a Store's items, based on what items were inserted or removed.
 
 This provides more granular control over how you respond to changes in the ``Store``.
+
+Your ``Store`` only sends a `.loaded` event after a successful load, even if there are no items. To handle loading errors, call `try await store.itemsHaveLoaded()`.
 
 ## Further Exploration, @Stored And More
 

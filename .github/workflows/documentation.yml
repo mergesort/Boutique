@@ -4,32 +4,46 @@ on:
   push:
     tags:
       - '*'
+  pull_request:
+    paths:
+      - '.github/workflows/documentation.yml'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - 'Sources/**'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  update_documentation:
-    name: Update documentation
+  build:
     runs-on: macos-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Setup Swift version
-        uses: swift-actions/setup-swift@v2
+      - uses: actions/checkout@v7
         with:
-          swift-version: "5.10.1"
+          persist-credentials: false
       - name: Generate documentation
-        uses: fwcd/swift-docc-action@v1
-        with:
-          target: Boutique
-          output: ./docs
-          hosting-base-path: Boutique
-          disable-indexing: 'true'
-          transform-for-static-hosting: 'true'
-      - name: Commit documentation
         run: |
-          git config user.name github-actions
-          git config user.email github-actions@github.com
-          git add ./docs/**
-          git commit -m "Generating documentation"
-          git push
+          /usr/bin/swift package --allow-writing-to-directory "$RUNNER_TEMP/site" \
+            generate-documentation --target Boutique --output-path "$RUNNER_TEMP/site" \
+            --transform-for-static-hosting --hosting-base-path Boutique --disable-indexing
+          test -s "$RUNNER_TEMP/site/documentation/boutique/index.html"
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with:
+          path: ${{ runner.temp }}/site
 
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency: github-pages
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

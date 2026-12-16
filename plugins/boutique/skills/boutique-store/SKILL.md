@@ -98,6 +98,8 @@ try await store.itemsHaveLoaded()
 let notes = store.items
 ```
 
+The async initializer and `itemsHaveLoaded()` throw if the store can’t read or decode its items. Calling `itemsHaveLoaded()` again returns the original result. To retry after fixing the underlying problem, create a new `Store` for the same storage. Calling `removeAll()` deletes the stored data.
+
 ## CRUD Operations
 
 ### Insert
