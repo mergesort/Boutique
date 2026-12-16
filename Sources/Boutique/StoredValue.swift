@@ -11,8 +11,8 @@ import SwiftUI
 /// This is useful for similar use cases as `UserDefaults`, where it's common to store only a single item
 /// such as the app's `lastOpenedDate`, an object of the user's preferences, configurations, and more.
 ///
-/// Values are delivered synchronously and are available on app launch, using `UserDefaults` as the
-/// backing store to accomplish this.
+/// Values are delivered synchronously and are available on app launch,
+/// using `UserDefaults` as the backing store to accomplish this.
 ///
 /// You must initialize a @``StoredValue`` with a default value like you would any other Swift property.
 /// ```
@@ -105,8 +105,8 @@ public final class StoredValue<Item: StorableItem>: DynamicProperty {
 
     /// An `AsyncStream` that emits all value changes of a @``StoredValue``.
     ///
-    /// This stream will emit the initial value when subscribed to, and will further emit
-    /// any changes to the value when ``set(_:)`` or ``reset()`` are called.
+    /// This stream will emit the initial value when subscribed to, and will further emit any changes to the value
+    /// when ``set(_:)`` or ``reset()`` are called.
     public var values: AsyncStream<Item> {
         self.valueSubject.values
     }
@@ -119,18 +119,17 @@ public final class StoredValue<Item: StorableItem>: DynamicProperty {
     /// "'set' is inaccessible due to 'internal' protection level."
     /// ```
     ///
-    /// If that occurs the fix is straightforward. Rather than calling `storedValue.set(newValue)`
-    /// you need to call `$storedValue.set(newValue)`, with a dollar sign ($) in front of `storedValue`.
+    /// If that occurs the fix is straightforward. Rather than calling `storedValue.set(newValue)` you need
+    /// to call `$storedValue.set(newValue)`, with a dollar sign ($) in front of `storedValue`.
     ///
-    /// When using a property wrapper the ``wrappedValue`` is an `Item`, but the `projectedValue`
-    /// is a `StoredValue<Item>`. That means you are accessing the `storedValue` you're interacting
-    /// with, a value type `Item`. But it is the `projectedValue` that is the `StoredValue<Item>`,
+    /// When using a property wrapper the ``wrappedValue`` is an `Item`, but the `projectedValue` is
+    /// a `StoredValue<Item>`. That means you are accessing the `storedValue` you're interacting with,
+    /// a value type `Item`. But it is the `projectedValue` that is the `StoredValue<Item>`,
     /// that property and has the ``set(_:) function.
     ///
-    /// This follows similar conventions to property wrappers like `@Published`.
-    /// `@Published var items: [Item]` allows you to use `items` as a regular `[Item]`,
-    /// but `$items` projects `AnyPublisher<[Item], Never>` so you can subscribe to changes items produces.
-    /// Within Boutique the @Stored property wrapper works very similarly.
+    /// This follows similar conventions to property wrappers like `@Published`. `@Published var items: [Item]` allows
+    /// you to use `items` as a regular `[Item]`, but `$items` projects `AnyPublisher<[Item], Never>` so you can
+    /// subscribe to changes items produces. Within Boutique the @Stored property wrapper works very similarly.
     ///
     /// - Parameter item: The value to set @``StoredValue`` to.
     public func set(_ item: Item) {
@@ -145,18 +144,16 @@ public final class StoredValue<Item: StorableItem>: DynamicProperty {
     /// "'reset' is inaccessible due to 'internal' protection level."
     /// ```
     ///
-    /// If that occurs the fix is straightforward. Rather than calling `storedValue.reset()`
-    /// you need to call `$storedValue.reset()`, with a dollar sign ($) in front of `storedValue`.
+    /// If that occurs the fix is straightforward. Rather than calling `storedValue.reset()` you need
+    /// to call `$storedValue.reset()`, with a dollar sign ($) in front of `storedValue`.
     ///
-    /// When using a property wrapper the ``wrappedValue`` is an `Item`, but the `projectedValue`
-    /// is a `StoredValue<Item>`. That means when you access `storedValue` you're interacting
-    /// with the item itself, of type `Item`. But it's the `projectedValue` that is
-    /// the `StoredValue<Item>` type, and has the ``reset()`` function.
+    /// When using a property wrapper the ``wrappedValue`` is an `Item`, but the `projectedValue` is
+    /// a `StoredValue<Item>`. That means when you access `storedValue` you're interacting with the item itself, of type
+    /// `Item`. But it's the `projectedValue` that is the `StoredValue<Item>` type, and has the ``reset()`` function.
     ///
-    /// This follows similar conventions to property wrappers like `@Published`.
-    /// `@Published var items: [Item]` would let you use `items` as a regular `[Item]`,
-    /// but $items projects `AnyPublisher<[Item], Never>` so you can subscribe to changes items produces.
-    /// Within Boutique the @Stored property wrapper works very similarly.
+    /// This follows similar conventions to property wrappers like `@Published`. `@Published var items: [Item]`
+    /// would let you use `items` as a regular `[Item]`, but $items projects `AnyPublisher<[Item], Never>` so you can
+    /// subscribe to changes items produces. Within Boutique the @Stored property wrapper works very similarly.
     public func reset() {
         self.persistItem(self.defaultValue)
     }
