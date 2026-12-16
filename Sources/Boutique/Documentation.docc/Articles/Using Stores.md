@@ -186,6 +186,8 @@ The Store's `events` property is an `AsyncStream<StoreEvent>`, which tells you t
 
 This provides more granular control over how you respond to changes in the ``Store``.
 
+Your ``Store`` only sends a `.loaded` event after a successful load, even if there are no items. To handle loading errors, call `try await store.itemsHaveLoaded()`.
+
 ## Further Exploration, @Stored And More
 
 Building an app using the ``Store`` can be really powerful because it leans into SwiftUI's state-driven architecture, while providing you with offline-first capabilities, realtime updates across your app, with almost no additional code required.
