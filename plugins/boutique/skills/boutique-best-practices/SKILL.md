@@ -214,7 +214,7 @@ let store = Store<Note>(storage: ...)
 try await store.itemsHaveLoaded()
 ```
 
-When using `@Stored` in a controller that's used by SwiftUI, items load automatically and the view re-renders when ready. Use `onStoreDidLoad` for explicit loading states.
+When using `@Stored` in a controller that's used by SwiftUI, items load automatically and the view re-renders when ready. Use `onStoreDidLoad` for explicit loading states and handle `onError` so a failed read doesn’t leave the view waiting indefinitely.
 
 ### Forgetting .run() on operation chains
 

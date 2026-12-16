@@ -50,6 +50,7 @@ struct FavoritesCarouselView: View {
     @State private var animation: Animation? = nil
     @State private var images: [RemoteImage] = []
     @State private var itemsHaveLoaded = false
+    @State private var loadingError: Error?
 
     var body: some View {
         VStack {
@@ -70,8 +71,11 @@ struct FavoritesCarouselView: View {
                             self.animation = .easeInOut(duration: 0.35)
                         })
                 }
+            } else if let loadingError = self.loadingError {
+                Text(loadingError.localizedDescription)
+                    .multilineTextAlignment(.center)
             } else {
-                EmptyView()
+                ProgressView()
             }
         }
         .onChange(of: self.imagesController.images, initial: true, {
@@ -81,9 +85,9 @@ struct FavoritesCarouselView: View {
         .background(Color.palette.background)
         .onStoreDidLoad(
             self.imagesController.$images,
-            update: $itemsHaveLoaded,
+            update: self.$itemsHaveLoaded,
             onError: { error in
-                print("Failed to load images", error)
+                self.loadingError = error
             }
         )
     }
