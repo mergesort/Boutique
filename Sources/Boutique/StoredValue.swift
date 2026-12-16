@@ -70,18 +70,18 @@ public final class StoredValue<Item: StorableItem>: DynamicProperty {
     /// - Parameters:
     ///   - wrappedValue: The default value to use when no value is stored.
     ///   - key: The key to use when storing the value in `UserDefaults`.
-    ///   - userDefaults: The `UserDefaults` to use when storing the value.
-    public init(wrappedValue: Item, key: String, storage userDefaults: UserDefaults = UserDefaults.standard) {
+    ///   - storage: The `UserDefaults` to use when storing the value.
+    public init(wrappedValue: Item, key: String, storage: UserDefaults = UserDefaults.standard) {
         self.key = key
         self.defaultValue = wrappedValue
-        self.userDefaults = userDefaults
+        self.userDefaults = storage
 
-        let initialValue = Self.storedValue(forKey: key, userDefaults: userDefaults, defaultValue: defaultValue)
+        let initialValue = Self.storedValue(forKey: key, userDefaults: storage, defaultValue: defaultValue)
         self.valueSubject = AsyncValueSubject(initialValue)
         self.valueSubject.send(initialValue)
 
         self.cachedValue = CachedValue(retrieveValue: {
-            Self.storedValue(forKey: key, userDefaults: userDefaults, defaultValue: initialValue)
+            Self.storedValue(forKey: key, userDefaults: storage, defaultValue: initialValue)
         })
     }
 
@@ -90,9 +90,9 @@ public final class StoredValue<Item: StorableItem>: DynamicProperty {
     /// - Parameters:
     ///   - key: The key to use when storing the value in `UserDefaults`.
     ///   - defaultValue: The default value to use when no value is stored.
-    ///   - userDefaults: The `UserDefaults` to use when storing the value.
-    public convenience init(key: String, default defaultValue: Item, storage userDefaults: UserDefaults = UserDefaults.standard) {
-        self.init(wrappedValue: defaultValue, key: key, storage: userDefaults)
+    ///   - storage: The `UserDefaults` to use when storing the value.
+    public convenience init(key: String, default defaultValue: Item, storage: UserDefaults = UserDefaults.standard) {
+        self.init(wrappedValue: defaultValue, key: key, storage: storage)
     }
 
     /// The currently stored value

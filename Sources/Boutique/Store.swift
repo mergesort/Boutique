@@ -141,7 +141,7 @@ public final class Store<Item: StorableItem> {
     /// When initializing a ``Store`` in a non-async context, the items are loaded in a background task.
     /// This function provides a way to `await` its completion before accessing the ``items``.
     ///
-    /// If the storage engine can't read the data or the ``Store`` can't decode it, this method throws.
+    /// This method throws if the `StorageEngine` can't be read or the ``Store`` value can't be decoded.
     ///
     /// This will always report the initial load's result. After a failed load,
     /// an explicit successful ``removeAll()-9zfmy`` allows new mutations,

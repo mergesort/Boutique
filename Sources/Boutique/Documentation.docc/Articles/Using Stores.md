@@ -112,7 +112,7 @@ func getItems() async throws -> [Item] {
 }
 ```
 
-If your storage engine can't read the data or your ``Store`` can't decode it, both the asynchronous initializer and `itemsHaveLoaded()` throw.
+If your `StorageEngine` can't read the data or your ``Store`` can't decode it, both the async initializer and `itemsHaveLoaded()` throw.
 
 The synchronous initializer is a sensible default, but if your app's needs dictate displaying data only once you've loaded all of the necessary items the asynchronous initializers are there to help.
 
