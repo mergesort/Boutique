@@ -4,12 +4,10 @@ import Testing
 @MainActor
 @Suite("Store Tests", .serialized)
 struct StoreTests {
-    private var store: Store<BoutiqueItem>!
+    private let store: Store<BoutiqueItem>
 
     init() async throws {
-        // Returns a `Store` using the non-async init. This is a workaround for Swift prioritizing the
-        // `async` version of the overload while in an `async` context, such as the `setUp()` here.
-        // There's a separate `AsyncStoreTests` file with matching tests using the async init.
+        // Swift prefers the async initializer from an async context.
         func makeNonAsyncStore() -> Store<BoutiqueItem> {
             Store<BoutiqueItem>(
                 storage: SQLiteStorageEngine.default(appendingPath: Self.storagePath),
@@ -40,9 +38,9 @@ struct StoreTests {
 
     @Test("Test inserting duplicate items")
     func testInsertingDuplicateItems() async throws {
-        #expect(store.items.isEmpty)
-        try await store.insert(.allItems)
-        #expect(store.items.count == 4)
+        let updatedCoat = BoutiqueItem(merchantID: BoutiqueItem.coat.merchantID, value: "Raincoat")
+        try await store.insert([.coat, .sweater, updatedCoat])
+        #expect(store.items == [updatedCoat, .sweater])
     }
 
     @Test("Test reading items")
@@ -286,66 +284,29 @@ struct StoreTests {
         _ = operation
     }
 
-    @Test("Test the ability to observe an AsyncStream of Store.events by inserting one value at a time", .timeLimit(.minutes(1)))
-    func testAsyncStreamByInsertingSingleItems() async throws {
-        let populateStoreTask = Task {
-            var accumulatedValues: [BoutiqueItem] = []
+    @Test("Single and batch inserts publish their item payloads", .timeLimit(.minutes(1)), arguments: [false, true])
+    func insertEventsPreserveOperationBoundaries(batch: Bool) async throws {
+        var events = self.store.events.makeAsyncIterator()
+        #expect(await events.next()?.operation == .remove)
 
-            for await event in store.events {
-                try store.validateStoreEvent(event: event)
-
-                accumulatedValues += event.items
-
-                if accumulatedValues.count == 4 {
-                    #expect(accumulatedValues == [.coat, .sweater, .purse, .belt])
-                    return true
-                }
+        let items = [BoutiqueItem].uniqueItems
+        if batch {
+            try await self.store.insert(items)
+        } else {
+            for item in items {
+                try await self.store.insert(item)
             }
-
-            return false
         }
+        try await self.store.removeAll()
 
-        #expect(store.items.isEmpty)
-
-        Task {
-            let uniqueItems = [BoutiqueItem].uniqueItems
-
-            try await store.insert(uniqueItems[0])
-            try await store.insert(uniqueItems[1])
-            try await store.insert(uniqueItems[2])
-            try await store.insert(uniqueItems[3])
+        for expected in batch ? [items] : items.map({ [$0] }) {
+            let event = await events.next()
+            #expect(event?.operation == .insert)
+            #expect(event?.items == expected)
         }
-
-        let populateStoreTaskCompleted = try await populateStoreTask.value
-        try #require(populateStoreTaskCompleted)
-    }
-
-    @Test("Test the ability to observe an AsyncStream of Store.events by inserting an array of values", .timeLimit(.minutes(1)))
-    func testAsyncStreamByInsertingMultipleItems() async throws {
-        let populateStoreTask = Task {
-            var accumulatedValues: [BoutiqueItem] = []
-            for await event in store.events {
-                try store.validateStoreEvent(event: event)
-
-                accumulatedValues.append(contentsOf: event.items)
-
-                if accumulatedValues.count == 4 {
-                    #expect(accumulatedValues == [.coat, .sweater, .purse, .belt])
-                    return true
-                }
-            }
-
-            return false
-        }
-
-        #expect(store.items.isEmpty)
-
-        Task {
-            try await store.insert(.uniqueItems)
-        }
-
-        let populateStoreTaskCompleted = try await populateStoreTask.value
-        try #require(populateStoreTaskCompleted)
+        let removal = await events.next()
+        #expect(removal?.operation == .remove)
+        #expect(removal?.items == items)
     }
 }
 

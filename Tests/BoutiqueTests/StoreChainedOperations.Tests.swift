@@ -96,7 +96,7 @@ struct StoreChainedRemovalTests {
         try await store.insert([removed, keeper])
         let strategy = Store<Item>.ItemRemovalStrategy<Item>(removedItems: { $0.filter({ $0.payload == 1 }) })
 
-        try await store.performInsert(replacement, firstRemovingExistingItems: strategy)
+        try await store.performInsert(.single(replacement), firstRemovingExistingItems: strategy)
 
         #expect(store.items == [keeper, replacement])
         let reopenedStorage = try backend.makeStorage(directory: directory)

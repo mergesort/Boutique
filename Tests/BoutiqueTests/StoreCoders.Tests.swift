@@ -16,6 +16,25 @@ struct StoreCodersTests {
         #expect(await storage.writeCount == 1)
     }
 
+    @Test("Single items and one-item batches use their matching storage methods", arguments: [false, true])
+    func insertionUsesMatchingStorageMethod(chained: Bool) async throws {
+        let storage = CodersTestStorage()
+        let store = try await Store<CodersTestItem>(storage: storage, cacheIdentifier: \.id)
+        let first = CodersTestItem(id: "first", value: 1)
+        let second = CodersTestItem(id: "second", value: 2)
+
+        if chained {
+            try await store.insert(first).insert([second]).run()
+        } else {
+            try await store.insert(first)
+            try await store.insert([second])
+        }
+
+        #expect(store.items == [first, second])
+        #expect(await storage.singleWriteCount == 1)
+        #expect(await storage.writeCount == 2)
+    }
+
     @Test("Mutations wait for hydration and all load waiters share one loaded event")
     func mutationsWaitForHydration() async throws {
         let storage = CodersTestStorage(data: [Data(#"{"id":"first","value":1}"#.utf8)], pausesRead: true)
@@ -127,6 +146,7 @@ private actor CodersTestStorage: StorageEngine {
     private var readStartedWaiters: [CheckedContinuation<Void, Never>] = []
     private var pausedRead: CheckedContinuation<Void, Never>?
     private(set) var readCount = 0
+    private(set) var singleWriteCount = 0
     private(set) var writeCount = 0
 
     init(data: [Data] = [], pausesRead: Bool = false) {
@@ -162,6 +182,7 @@ private actor CodersTestStorage: StorageEngine {
     }
 
     func write(_ data: Data, key: CacheKey) async throws {
+        self.singleWriteCount += 1
         try await self.write([(key, data)])
     }
 
