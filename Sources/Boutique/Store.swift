@@ -102,7 +102,7 @@ public final class Store<Item: StorableItem> {
     /// ```
     /// let store: Store<Item> = Store(...)
     ///
-    /// func getItems() async -> [Item] {
+    /// func getItems() async throws -> [Item] {
     ///     try await store.itemsHaveLoaded()
     ///     return await store.items
     /// }
@@ -139,7 +139,9 @@ public final class Store<Item: StorableItem> {
     /// Awaits for ``items`` to be loaded.
     ///
     /// When initializing a ``Store`` in a non-async context, the items are loaded in a background task.
-    /// This functions provides a way to `await` its completion before accessing the ``items``.
+    /// This function provides a way to `await` its completion before accessing the ``items``.
+    ///
+    /// If the storage engine can't read the data or the ``Store`` can't decode it, this method throws.
     ///
     /// This will always report the initial load's result. After a failed load,
     /// an explicit successful ``removeAll()-9zfmy`` allows new mutations,

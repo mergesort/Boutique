@@ -333,7 +333,7 @@ This project provides multiple ways to deliver feedback to maintainers.
 
 - iOS 17.0+
 - macOS 14.0+
-- Xcode 15+
+- Swift 6.2+ (Xcode 26+)
 
 ### Installation
 

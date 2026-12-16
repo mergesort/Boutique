@@ -26,7 +26,7 @@ public extension Store where Item: Identifiable, Item.ID == String {
     /// ```
     /// let store: Store<Item> = Store(...)
     ///
-    /// func getItems() async -> [Item] {
+    /// func getItems() async throws -> [Item] {
     ///     try await store.itemsHaveLoaded()
     ///     return await store.items
     /// }
@@ -73,7 +73,7 @@ public extension Store where Item: Identifiable, Item.ID == UUID {
     /// ```
     /// let store: Store<Item> = Store(...)
     ///
-    /// func getItems() async -> [Item] {
+    /// func getItems() async throws -> [Item] {
     ///     try await store.itemsHaveLoaded()
     ///     return await store.items
     /// }

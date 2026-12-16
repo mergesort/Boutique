@@ -12,7 +12,7 @@ import SwiftUI
 /// such as the app's `lastOpenedDate`, an object of the user's preferences, configurations, and more.
 ///
 /// Values are delivered synchronously and are available on app launch, using `UserDefaults` as the
-/// backing store to accomplish this. If you wish to use your own `StorageEngine` you can use @``AsyncStoredValue``.
+/// backing store to accomplish this.
 ///
 /// You must initialize a @``StoredValue`` with a default value like you would any other Swift property.
 /// ```
@@ -30,7 +30,7 @@ import SwiftUI
 /// To change the value of the @``StoredValue``, you can use the ``set(_:)`` and ``reset()`` functions.
 /// ```
 /// $redPanda.set(RedPanda(cuteRating: 99)) // The @StoredValue has a new red panda
-/// $redPanda.reset() // The @AsyncStoredValue is nil
+/// $redPanda.reset() // The original red panda is back
 /// ```
 ///
 /// One last bit of advice, when calling ``set(_:)`` and ``reset()`` don't forget to put a `$`
@@ -68,8 +68,9 @@ public final class StoredValue<Item: StorableItem>: DynamicProperty {
     /// Initializes a new @``StoredValue``.
     ///
     /// - Parameters:
+    ///   - wrappedValue: The default value to use when no value is stored.
     ///   - key: The key to use when storing the value in `UserDefaults`.
-    ///   - storage: The `UserDefaults` to use when storing the value.
+    ///   - userDefaults: The `UserDefaults` to use when storing the value.
     public init(wrappedValue: Item, key: String, storage userDefaults: UserDefaults = UserDefaults.standard) {
         self.key = key
         self.defaultValue = wrappedValue
@@ -89,7 +90,7 @@ public final class StoredValue<Item: StorableItem>: DynamicProperty {
     /// - Parameters:
     ///   - key: The key to use when storing the value in `UserDefaults`.
     ///   - defaultValue: The default value to use when no value is stored.
-    ///   - storage: The `UserDefaults` to use when storing the value.
+    ///   - userDefaults: The `UserDefaults` to use when storing the value.
     public convenience init(key: String, default defaultValue: Item, storage userDefaults: UserDefaults = UserDefaults.standard) {
         self.init(wrappedValue: defaultValue, key: key, storage: userDefaults)
     }
