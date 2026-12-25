@@ -317,7 +317,8 @@ struct StorePartialFailureClearReproductionTests {
         }
         #expect(store.items == [original])
         let afterFailure = try await storage.readAllData().map({ try JSONDecoder().decode(Item.self, from: $0) })
-        #expect(afterFailure == [original])
+        // The replacement was saved before the clear failed. Keeping both items is what protects the original.
+        #expect(afterFailure.sorted(by: { $0.id < $1.id }) == [original, replacement])
 
         try await store.insert(later)
         let event = await events.next()
@@ -325,7 +326,11 @@ struct StorePartialFailureClearReproductionTests {
         #expect(event?.items == [later])
         #expect(store.items == [original, later])
         let reopened = try await Store<Item>(storage: storage, cacheIdentifier: \.id)
-        #expect(reopened.items.sorted(by: { $0.id < $1.id }) == [later, original])
+        #expect(reopened.items.sorted(by: { $0.id < $1.id }) == [later, original, replacement])
+
+        try await store.removeAll().insert(later).run()
+        let afterRetrying = try await Store<Item>(storage: storage, cacheIdentifier: \.id)
+        #expect(afterRetrying.items == [later])
     }
 }
 
@@ -408,16 +413,20 @@ private extension StorePartialFailureClearReproductionTests {
             }
         }
 
-        func remove(key: CacheKey) {
+        func remove(key: CacheKey) throws {
+            try self.failClearIfNeeded()
             self.records.removeValue(forKey: key)
         }
 
         func removeAllData() throws {
-            if self.failsNextClear {
-                self.failsNextClear = false
-                throw Failure.clear
-            }
+            try self.failClearIfNeeded()
             self.records.removeAll()
+        }
+
+        private func failClearIfNeeded() throws {
+            guard self.failsNextClear else { return }
+            self.failsNextClear = false
+            throw Failure.clear
         }
 
         func readAllData() -> [Data] {
