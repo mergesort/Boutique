@@ -1,4 +1,6 @@
 import Boutique
+import Foundation
+import Observation
 import SwiftUI
 import Testing
 
@@ -115,6 +117,52 @@ struct StoredValueTests {
 
         self.$storedArrayValue.togglePresence(.belt)
         #expect(self.storedArrayValue == [.sweater])
+    }
+
+    @Test("Test that StoredValues sharing a key stay in sync", .timeLimit(.minutes(1)))
+    func testStoredValuesSharingAKey() async throws {
+        let key = "sharedStoredValue-\(UUID().uuidString)"
+        let first = StoredValue<[String]>(key: key, default: [])
+        let second = StoredValue<[String]>(key: key, default: [])
+        let unrelated = StoredValue<[String]>(key: "\(key)-unrelated", default: [])
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        var values = second.values.makeAsyncIterator()
+        #expect(await values.next() == [])
+
+        // Read both before writing, so that each one has cached its value.
+        #expect(first.wrappedValue == [])
+        #expect(second.wrappedValue == [])
+
+        first.append("first")
+        #expect(second.wrappedValue == ["first"])
+        #expect(await values.next() == ["first"])
+
+        // Appending to an outdated value would erase the first change.
+        second.append("second")
+        #expect(first.wrappedValue == ["first", "second"])
+        #expect(await values.next() == ["first", "second"])
+
+        first.reset()
+        #expect(second.wrappedValue == [])
+        #expect(unrelated.wrappedValue == [])
+    }
+
+    @Test("Test that a StoredValue observes changes made through another with the same key")
+    func testObservingAStoredValueSharingAKey() async throws {
+        let key = "observedStoredValue-\(UUID().uuidString)"
+        let first = StoredValue<Int>(key: key, default: 0)
+        let second = StoredValue<Int>(key: key, default: 0)
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+
+        await confirmation { confirmation in
+            withObservationTracking({
+                _ = second.wrappedValue
+            }, onChange: {
+                confirmation()
+            })
+
+            first.set(1)
+        }
     }
 
     @Test("Test StoredValue.binding")

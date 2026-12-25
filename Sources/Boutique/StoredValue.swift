@@ -65,6 +65,10 @@ public final class StoredValue<Item: StorableItem>: DynamicProperty {
     private let key: String
     private let userDefaults: UserDefaults
 
+    // Observes writes made by other instances with the same key.
+    @ObservationIgnored
+    nonisolated(unsafe) private var changeObserver: (any NSObjectProtocol)?
+
     /// Initializes a new @``StoredValue``.
     ///
     /// - Parameters:
@@ -83,6 +87,23 @@ public final class StoredValue<Item: StorableItem>: DynamicProperty {
         self.cachedValue = CachedValue(retrieveValue: {
             Self.storedValue(forKey: key, userDefaults: storage, defaultValue: initialValue)
         })
+
+        // Changes are only posted on the MainActor, and observers without a queue run synchronously where they're posted.
+        self.changeObserver = NotificationCenter.default.addObserver(forName: .storedValueDidChange, object: storage, queue: nil) { [weak self] notification in
+            guard notification.userInfo?[Self.keyUserInfoKey] as? String == key else { return }
+            let sender = notification.userInfo?[Self.senderUserInfoKey] as? ObjectIdentifier
+
+            MainActor.assumeIsolated {
+                guard let self, sender != ObjectIdentifier(self) else { return }
+                self.reloadItem()
+            }
+        }
+    }
+
+    deinit {
+        if let changeObserver {
+            NotificationCenter.default.removeObserver(changeObserver)
+        }
     }
 
     /// Initializes a new ``StoredValue`` directly, without using a property wrapper.
@@ -173,9 +194,28 @@ private extension StoredValue {
                 self.userDefaults.set(data, forKey: self.key)
                 self.cachedValue.set(item)
                 self.valueSubject.send(item)
+                self.notifyOtherInstances()
             }
         }
     }
+
+    func notifyOtherInstances() {
+        NotificationCenter.default.post(name: .storedValueDidChange, object: self.userDefaults, userInfo: [
+            Self.keyUserInfoKey: self.key,
+            Self.senderUserInfoKey: ObjectIdentifier(self)
+        ])
+    }
+
+    func reloadItem() {
+        observationRegistrar.withMutation(of: self, keyPath: \.wrappedValue) {
+            let item = Self.storedValue(forKey: self.key, userDefaults: self.userDefaults, defaultValue: self.defaultValue)
+            self.cachedValue.set(item)
+            self.valueSubject.send(item)
+        }
+    }
+
+    nonisolated static var keyUserInfoKey: String { "key" }
+    nonisolated static var senderUserInfoKey: String { "sender" }
 
     static func storedValue(forKey key: String, userDefaults: UserDefaults, defaultValue: Item) -> Item {
         if let storedValue = userDefaults.data(forKey: key),
@@ -185,4 +225,8 @@ private extension StoredValue {
             return defaultValue
         }
     }
+}
+
+private extension Notification.Name {
+    nonisolated static let storedValueDidChange = Notification.Name("Boutique.StoredValue.didChange")
 }
