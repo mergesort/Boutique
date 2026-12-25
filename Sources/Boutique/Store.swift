@@ -398,6 +398,10 @@ public extension Store {
 // Internal versions of the `insert`, `remove`, and `removeAll` function code paths so we can avoid duplicating code.
 internal extension Store {
     func performInsert(_ item: Item, firstRemovingExistingItems existingItemsStrategy: ItemRemovalStrategy<Item>? = nil) async throws {
+        if let strategy = existingItemsStrategy {
+            return try await self.performInsert([item], firstRemovingExistingItems: strategy)
+        }
+
         await self.beginMutation()
 
         defer {
@@ -405,17 +409,11 @@ internal extension Store {
         }
 
         try Task.checkCancellation()
-        try await self.requireLoadedKeys(unlessRemovingAll: existingItemsStrategy)
+        try await self.requireLoadedKeys()
 
-        // Validate the replacement before a chained operation deletes existing data.
         let data = try await self.coders.encode(item)
         try Task.checkCancellation()
-        var currentItems = self.items
-
-        if let strategy = existingItemsStrategy {
-            try await self.removeItemsFromStorageEngine(withStrategy: strategy)
-            self.removeItemsFromMemory(&currentItems, withStrategy: strategy)
-        }
+        let currentItems = self.items
 
         // Take the current items array and turn it into an OrderedDictionary.
         let identifier = item[keyPath: self.cacheIdentifier]
@@ -456,8 +454,6 @@ internal extension Store {
         var currentItems = self.items
 
         if let strategy = existingItemsStrategy {
-            // Remove items from disk and memory based on the cache invalidation strategy
-            try await self.removeItemsFromStorageEngine(withStrategy: strategy)
             self.removeItemsFromMemory(&currentItems, withStrategy: strategy)
         }
 
@@ -471,8 +467,20 @@ internal extension Store {
             currentValuesDictionary[identifier] = item.value
         }
 
+        if case .allStoredItems? = existingItemsStrategy?.removalScope, insertedItems.isEmpty || self.storageKeys == nil {
+            // Clear storage first when nothing replaces its items, or when they never loaded and may be unreadable.
+            try await self.storageEngine.removeAllData()
+            self.storageKeys = [:]
+        }
+
         // We persist only the newly added items, rather than rewriting all of the items
         try await self.persistItems(insertedItems, data: data)
+
+        // Remove existing items only after saving their replacements, so that a crash or a failed write
+        // in between leaves extra items in storage rather than none.
+        if let strategy = existingItemsStrategy {
+            try await self.removeItemsFromStorageEngine(withStrategy: strategy, keeping: insertedItems)
+        }
 
         self.items = Array(currentValuesDictionary.values)
 
@@ -615,14 +623,28 @@ private extension Store {
         }
     }
 
-    func removeItemsFromStorageEngine(withStrategy strategy: ItemRemovalStrategy<Item>) async throws {
+    func removeItemsFromStorageEngine(withStrategy strategy: ItemRemovalStrategy<Item>, keeping insertedItems: [Item]) async throws {
+        let insertedIdentifiers = Set(insertedItems.map({ $0[keyPath: self.cacheIdentifier] }))
+
         switch strategy.removalScope {
         case .allStoredItems:
-            try await self.storageEngine.removeAllData()
-            self.storageKeys = [:]
+            let insertedKeys = (self.storageKeys ?? [:]).filter({ insertedIdentifiers.contains($0.key) })
+
+            // An engine lists a record by its key's hashed value, or by the identifier the key was made from.
+            // Compare bytes, because String treats different spellings of an accented character as equal.
+            let insertedNames = Set(insertedKeys.flatMap({ [Array($0.key.utf8), Array($0.value.value.utf8)] }))
+
+            // Ask storage for its keys, since it can hold records that this store never loaded.
+            let removedKeys = try await self.storageEngine.allKeys().filter({ !insertedNames.contains(Array($0.value.utf8)) })
+
+            if !removedKeys.isEmpty {
+                try await self.storageEngine.remove(keys: removedKeys)
+            }
+
+            self.storageKeys = insertedKeys
 
         case .selectedItems:
-            let items = strategy.removedItems(self.items)
+            let items = strategy.removedItems(self.items).filter({ !insertedIdentifiers.contains($0[keyPath: self.cacheIdentifier]) })
 
             guard !items.isEmpty else { return }
 
