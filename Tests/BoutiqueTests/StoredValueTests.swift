@@ -119,7 +119,7 @@ struct StoredValueTests {
         #expect(self.storedArrayValue == [.sweater])
     }
 
-    @Test("Test that StoredValues sharing a key stay in sync")
+    @Test("Test that StoredValues sharing a key stay in sync", .timeLimit(.minutes(1)))
     func testStoredValuesSharingAKey() async throws {
         let key = "sharedStoredValue-\(UUID().uuidString)"
         let first = StoredValue<[String]>(key: key, default: [])
